@@ -13,11 +13,12 @@
    8. [FollowUpRequestExtension](#followuprequestextension)
    9. [ForceRedirectExtension](#forceredirectextension)
    10. [ForceReplaceExtension](#forcereplaceextension)
-   11. [SingleSubmitExtension](#singlesubmitextension)
-   12. [SnippetFormPartExtension](#snippetformpartextension)
-   13. [SpinnerExtension](#spinnerextension)
-   14. [SuggestExtension](#suggestextensions)
-   15. [ToggleClassExtension](#toggleclassextension)
+   11. [RestoreFocusExtension](#restorefocusextension)
+   12. [SingleSubmitExtension](#singlesubmitextension)
+   13. [SnippetFormPartExtension](#snippetformpartextension)
+   14. [SpinnerExtension](#spinnerextension)
+   15. [SuggestExtension](#suggestextensions)
+   16. [ToggleClassExtension](#toggleclassextension)
 
 ## Quick start
 ```
@@ -164,6 +165,34 @@ This extension allows you to force redirect the page to a specific URL. When imp
 
 ### `ForceReplaceExtension`
 If you are using content prepending or appending on snippets, you may need to force replace their content when certain elements have been interacted with. For example, if you have an infinite pager with new items appended, you may need to clear the snippet when some sort of filtering request has been made. This extension changes the snippet operation to `replace` when enabled by using the `data-naja-snippet-force-replace attribute` on the interacted element. See [Snippet update operation](https://naja.js.org/#/snippets?id=snippet-update-operation) in the Naja docs for more information about update operations.
+
+### `RestoreFocusExtension`
+When a snippet is redrawn, the focused element inside it is replaced and the focus falls back to the `body`. This extension remembers the focused element before the snippet update and moves the focus (including the caret position) to the element with the same `id` in the new content. If the user moves the focus elsewhere while the request is running, the focus follows the user.
+
+The element triggering the request may also lose the focus before the response arrives, e.g. a submit button disabled by `SingleSubmitExtension` or `BtnSpinnerExtension`. If it had the focus when the request started and the focus is lost once the request is complete, the focus is returned to it.
+
+**The element must have an `id`**, the elements are paired by it. Form controls rendered by Nette have it, other elements (links, buttons) need it to be added in the template. You can turn the behaviour off using `data-naja-restore-focus="off"` on the element or any of its ancestors.
+
+By default, the new element keeps the value rendered by the server. If the user may have been typing into the element while the request was running (e.g. a filter form submitted when the user leaves another input), add `data-naja-restore-value` to the element or any of its ancestors. The value is then restored as well, but only if the user changed it (the value differs from its `defaultValue`).
+
+```html
+<form … data-naja-restore-value>
+	<input id="price-from" …>
+	<input id="price-to" …>
+</form>
+```
+
+The focus is moved without scrolling the page. If you want to scroll the focused element into view, pass the [`scrollIntoView()` options](https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollIntoView#scrollintoviewoptions) to the constructor. You can override them (or turn the scrolling off using `off`) per element with `data-naja-restore-focus-scroll-options` on the element or any of its ancestors.
+
+```typescript
+naja.registerExtension(new RestoreFocusExtension({ block: 'nearest' }))
+```
+
+```html
+<form … data-naja-restore-focus-scroll-options="off">
+	…
+</form>
+```
 
 ### `ScrollToExtension`
 Extension that gives you the ability to scroll with the page when the ajax request starts (or finishes). This extension takes a `defaultScrollToEvent: 'before' | 'success'` parameter in the constructor. This parameter defines on which event the scrolling will occur by default. The element to scroll to is defined using a `data-naja-scroll-to` attribute containing selector. You can also change the default value of event per request using `data-naja-scroll-to-event`. It uses the `element.scrollIntoView()` method in the background. You can pass options to the call by defining the `data-naja-scroll-to-options` attribute on the trigger element.
