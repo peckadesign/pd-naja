@@ -19,6 +19,8 @@
    14. [SpinnerExtension](#spinnerextension)
    15. [SuggestExtension](#suggestextensions)
    16. [ToggleClassExtension](#toggleclassextension)
+4. [Controls](#controls)
+   1. [AutoSubmitControl](#autosubmitcontrol)
 
 ## Quick start
 ```
@@ -269,4 +271,40 @@ For example, the code below toggles the `active` class on the clicked element wh
    }'>
 	…
 </a>
+```
+
+## Controls
+
+### `AutoSubmitControl`
+
+Submits a form automatically when its fields change. The control is initialized on forms with the `js-auto-submit` class and should be added to `ControlManager` using `addControlOnLive`.
+
+```typescript
+import { AutoSubmitControl, ControlManager } from '@peckadesign/pd-naja'
+
+controlManager.addControlOnLive(new AutoSubmitControl())
+```
+
+- Selects, checkboxes, radios and other non-text inputs submit the form immediately after the change.
+- Text-like inputs (`text`, `email`, `search`, `tel`, `password`, `url`, `number`, `date`, `time`, `datetime-local`) and textareas submit the form while the user is typing, after a delay (200 ms by default).
+- The form is submitted by clicking the button with the `js-auto-submit__submit` class, so Naja handles it like a regular submission (keep the `ajax` class on the button). Without the button, the form is submitted by `naja.uiHandler.submitForm()`. Keep the button in the DOM for users without JavaScript and hide it only when JavaScript runs.
+
+| Attribute                     | Element      | Description                                                                                                                                                                                                                                                                      |
+|-------------------------------|--------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `data-auto-submit-timeout`    | form         | Delay in milliseconds before a text-like input submits the form, 200 by default.                                                                                                                                                                                                 |
+| `data-auto-submit-on="change"` | form, input | Text-like inputs submit the form once the user leaves them (`focusout`) instead of while typing, but only if the value differs from the last submitted one (`defaultValue` until the first submission). Set it on the form for all its inputs, or on an input to override the form. |
+| `data-auto-submit-disabled`   | input        | The change of the input does not submit the form.                                                                                                                                                                                                                                |
+| `data-auto-submit-submit`     | input        | `name` of the submit button used for this input instead of the `js-auto-submit__submit` one.                                                                                                                                                                                     |
+
+The `change` mode suits forms where the form is redrawn after each submission, e.g. a filter. Combine it with [`RestoreFocusExtension`](#restorefocusextension) and `data-naja-restore-value`, so the user does not lose the focus and the value typed into another input while the request is running. If you use [`SingleSubmitExtension`](#singlesubmitextension), turn it off on the form (`data-naja-single-submit="off"`), otherwise leaving another input of the same form during the request would not submit it.
+
+```html
+<form … class="ajax js-auto-submit"
+     data-auto-submit-on="change"
+     data-naja-restore-value
+     data-naja-single-submit="off">
+	<input id="price-from" name="from" type="number">
+	<input id="price-to" name="to" type="number">
+	<button class="ajax js-auto-submit__submit js:hidden" type="submit">Filter</button>
+</form>
 ```
