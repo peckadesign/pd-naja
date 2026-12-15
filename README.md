@@ -13,11 +13,15 @@
    8. [FollowUpRequestExtension](#followuprequestextension)
    9. [ForceRedirectExtension](#forceredirectextension)
    10. [ForceReplaceExtension](#forcereplaceextension)
-   11. [SingleSubmitExtension](#singlesubmitextension)
-   12. [SnippetFormPartExtension](#snippetformpartextension)
-   13. [SpinnerExtension](#spinnerextension)
-   14. [SuggestExtension](#suggestextensions)
-   15. [ToggleClassExtension](#toggleclassextension)
+   11. [RestoreFocusExtension](#restorefocusextension)
+   12. [ScrollToExtension](#scrolltoextension)
+   13. [SingleSubmitExtension](#singlesubmitextension)
+   14. [SnippetFormPartExtension](#snippetformpartextension)
+   15. [SpinnerExtension](#spinnerextension)
+   16. [SuggestExtension](#suggestextensions)
+   17. [ToggleClassExtension](#toggleclassextension)
+4. [Controls](#controls)
+   1. [AutoSubmitControl](#autosubmitcontrol)
 
 ## Quick start
 ```
@@ -165,6 +169,34 @@ This extension allows you to force redirect the page to a specific URL. When imp
 ### `ForceReplaceExtension`
 If you are using content prepending or appending on snippets, you may need to force replace their content when certain elements have been interacted with. For example, if you have an infinite pager with new items appended, you may need to clear the snippet when some sort of filtering request has been made. This extension changes the snippet operation to `replace` when enabled by using the `data-naja-snippet-force-replace attribute` on the interacted element. See [Snippet update operation](https://naja.js.org/#/snippets?id=snippet-update-operation) in the Naja docs for more information about update operations.
 
+### `RestoreFocusExtension`
+When a snippet is redrawn, the focused element inside it is replaced and the focus falls back to the `body`. This extension remembers the focused element before the snippet update and moves the focus (including the caret position) to the element with the same `id` in the new content. If the user moves the focus elsewhere while the request is running, the focus follows the user.
+
+The element triggering the request may also lose the focus before the response arrives, e.g. a submit button disabled by `SingleSubmitExtension` or `BtnSpinnerExtension`. If it had the focus when the request started and the focus is lost once the request is complete, the focus is returned to it.
+
+**The element must have an `id`**, the elements are paired by it. Form controls rendered by Nette have it, other elements (links, buttons) need it to be added in the template. You can turn the behaviour off using `data-naja-restore-focus="off"` on the element or any of its ancestors.
+
+By default, the new element keeps the value rendered by the server. If the user may have been typing into the element while the request was running (e.g. a filter form submitted when the user leaves another input), add `data-naja-restore-value` to the element or any of its ancestors. The value is then restored as well, but only if the user changed it (the value differs from its `defaultValue`).
+
+```html
+<form … data-naja-restore-value>
+	<input id="price-from" …>
+	<input id="price-to" …>
+</form>
+```
+
+The focus is moved without scrolling the page. If you want to scroll the focused element into view, pass the [`scrollIntoView()` options](https://developer.mozilla.org/en-US/docs/Web/API/Element/scrollIntoView#scrollintoviewoptions) to the constructor. You can override them (or turn the scrolling off using `off`) per element with `data-naja-restore-focus-scroll-options` on the element or any of its ancestors.
+
+```typescript
+naja.registerExtension(new RestoreFocusExtension({ block: 'nearest' }))
+```
+
+```html
+<form … data-naja-restore-focus-scroll-options="off">
+	…
+</form>
+```
+
 ### `ScrollToExtension`
 Extension that gives you the ability to scroll with the page when the ajax request starts (or finishes). This extension takes a `defaultScrollToEvent: 'before' | 'success'` parameter in the constructor. This parameter defines on which event the scrolling will occur by default. The element to scroll to is defined using a `data-naja-scroll-to` attribute containing selector. You can also change the default value of event per request using `data-naja-scroll-to-event`. It uses the `element.scrollIntoView()` method in the background. You can pass options to the call by defining the `data-naja-scroll-to-options` attribute on the trigger element.
 
@@ -240,4 +272,40 @@ For example, the code below toggles the `active` class on the clicked element wh
    }'>
 	…
 </a>
+```
+
+## Controls
+
+### `AutoSubmitControl`
+
+Submits a form automatically when its fields change. The control is initialized on forms with the `js-auto-submit` class and should be added to `ControlManager` using `addControlOnLive`.
+
+```typescript
+import { AutoSubmitControl, ControlManager } from '@peckadesign/pd-naja'
+
+controlManager.addControlOnLive(new AutoSubmitControl())
+```
+
+- Selects, checkboxes, radios and other non-text inputs submit the form immediately after the change.
+- Text-like inputs (`text`, `email`, `search`, `tel`, `password`, `url`, `number`, `date`, `time`, `datetime-local`) and textareas submit the form while the user is typing, after a delay (200 ms by default).
+- The form is submitted by clicking the button with the `js-auto-submit__submit` class, so Naja handles it like a regular submission (keep the `ajax` class on the button). Without the button, the form is submitted by `naja.uiHandler.submitForm()`. Keep the button in the DOM for users without JavaScript and hide it only when JavaScript runs.
+
+| Attribute                     | Element      | Description                                                                                                                                                                                                                                                                      |
+|-------------------------------|--------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `data-auto-submit-timeout`    | form         | Delay in milliseconds before a text-like input submits the form, 200 by default.                                                                                                                                                                                                 |
+| `data-auto-submit-on="change"` | form, input | Text-like inputs submit the form once the user leaves them (`focusout`) instead of while typing, but only if the value differs from the last submitted one (`defaultValue` until the first submission). Set it on the form for all its inputs, or on an input to override the form. |
+| `data-auto-submit-disabled`   | input        | The change of the input does not submit the form.                                                                                                                                                                                                                                |
+| `data-auto-submit-submit`     | input        | `name` of the submit button used for this input instead of the `js-auto-submit__submit` one.                                                                                                                                                                                     |
+
+The `change` mode suits forms where the form is redrawn after each submission, e.g. a filter. Combine it with [`RestoreFocusExtension`](#restorefocusextension) and `data-naja-restore-value`, so the user does not lose the focus and the value typed into another input while the request is running. If you use [`SingleSubmitExtension`](#singlesubmitextension), turn it off on the form (`data-naja-single-submit="off"`), otherwise leaving another input of the same form during the request would not submit it.
+
+```html
+<form … class="ajax js-auto-submit"
+     data-auto-submit-on="change"
+     data-naja-restore-value
+     data-naja-single-submit="off">
+	<input id="price-from" name="from" type="number">
+	<input id="price-to" name="to" type="number">
+	<button class="ajax js-auto-submit__submit js:hidden" type="submit">Filter</button>
+</form>
 ```
